@@ -5,7 +5,7 @@ import bcrypt
 import jwt
 from fastapi import Header, HTTPException
 
-from . import config
+from . import adapters, config
 
 
 def hash_password(password: str) -> str:
@@ -22,12 +22,20 @@ def sign_token(user_id: int) -> str:
 
 
 def get_current_user_id(authorization: str = Header(default="")) -> int:
-    """FastAPI dependency mirroring the Node connector's requireAuth middleware."""
+    """FastAPI dependency mirroring the Node connector's requireAuth middleware.
+    Also confirms the user still exists — a token can be cryptographically
+    valid but reference a user that was since deleted (e.g. a dev DB reset),
+    which should look like "please log in again", not a raw 500 error the
+    first time it hits a query with a foreign key on user_id."""
     if not authorization.startswith("Bearer "):
         raise HTTPException(status_code=401, detail="Missing bearer token")
     token = authorization[len("Bearer "):]
     try:
         payload = jwt.decode(token, config.auth.jwt_secret, algorithms=["HS256"])
-        return int(payload["sub"])
+        user_id = int(payload["sub"])
     except jwt.PyJWTError:
         raise HTTPException(status_code=401, detail="Invalid or expired token")
+
+    if not adapters.find_user_by_id(user_id):
+        raise HTTPException(status_code=401, detail="Your session is no longer valid — please log in again")
+    return user_id

@@ -115,6 +115,15 @@ def find_user_by_email(email: str) -> dict | None:
         conn.close()
 
 
+def find_user_by_id(user_id: int) -> dict | None:
+    conn = get_connection()
+    try:
+        row = conn.execute("SELECT id, company_name, email FROM users WHERE id = ?", (user_id,)).fetchone()
+        return _row_to_dict(row)
+    finally:
+        conn.close()
+
+
 def list_shipments(user_id: int, status: str | None = None, q: str | None = None) -> list[dict]:
     conn = get_connection()
     try:
