@@ -109,7 +109,10 @@ def create_user(company_name: str, email: str, password_hash: str) -> dict:
 def find_user_by_email(email: str) -> dict | None:
     conn = get_connection()
     try:
-        row = conn.execute("SELECT * FROM users WHERE email = ?", (email,)).fetchone()
+        # Case-insensitive at the SQL level (not just relying on callers to
+        # lowercase first) so accounts created before that normalization was
+        # added still log in correctly regardless of the case used.
+        row = conn.execute("SELECT * FROM users WHERE LOWER(email) = LOWER(?)", (email,)).fetchone()
         return _row_to_dict(row)
     finally:
         conn.close()
